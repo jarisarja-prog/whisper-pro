@@ -1,5 +1,5 @@
 # whisper_gui_pro.py
-
+# KOKO TIEDOSTO. Korvaa vanha tällä.
 
 import os
 import sys
@@ -10,6 +10,7 @@ import shutil
 import math
 import re
 import subprocess
+import webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -45,6 +46,10 @@ PRESETS = [
 
 APP_TITLE = "Whisper Pro – SRT-generator"
 
+PYTHON_DOWNLOAD_URL = "https://www.python.org/downloads/"
+FFMPEG_DOWNLOAD_URL = "https://ffmpeg.org/download.html"
+FASTER_WHISPER_URL = "https://pypi.org/project/faster-whisper/"
+
 
 def clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "")).strip()
@@ -64,6 +69,25 @@ def open_path(path: str):
             subprocess.run(["xdg-open", p], check=False)
     except Exception as e:
         raise RuntimeError(f"Polun avaaminen epäonnistui: {e}")
+
+
+def open_url(url: str):
+    try:
+        webbrowser.open(url)
+    except Exception:
+        pass
+
+
+def show_missing_dependency_dialog(title: str, message: str, url: str | None = None):
+    """
+    Näyttää virheilmoituksen ja voi avata lataussivun.
+    """
+    if url:
+        ask = message + "\n\nVill du öppna nedladdningssidan nu?"
+        if messagebox.askyesno(title, ask):
+            open_url(url)
+    else:
+        messagebox.showerror(title, message)
 
 
 def _best_two_line_split(words, max_len: int):
@@ -95,14 +119,12 @@ def two_line_chunk(text: str, max_len: int = MAX_LINE_LEN) -> tuple[str, str]:
 
     words = text.split()
 
-    # Mahtuuko kahdelle riville kokonaan?
     split_i = _best_two_line_split(words, max_len)
     if split_i is not None:
         line1 = " ".join(words[:split_i])
         line2 = " ".join(words[split_i:])
         return f"{line1}\n{line2}", ""
 
-    # Rakennetaan kaksi riviä niin pitkälle kuin mahtuu
     line1 = ""
     line2 = ""
     used = 0
@@ -125,8 +147,6 @@ def two_line_chunk(text: str, max_len: int = MAX_LINE_LEN) -> tuple[str, str]:
         else:
             break
 
-    # Fallback: jos mikään sana ei mahtunut riville
-    # (esim. yksi erittäin pitkä sana / URL / tunniste)
     if used == 0:
         forced = text[:max_len].strip()
         rest = text[max_len:].strip()
@@ -155,7 +175,6 @@ def split_to_two_line_chunks(text: str, max_len: int = MAX_LINE_LEN) -> list[str
         parts.append(chunk)
 
         if new_rest == rest:
-            # Varmistetaan eteneminen kaikissa tilanteissa
             forced = rest[:max_len].strip()
             remainder = rest[max_len:].strip()
             if forced:
@@ -239,7 +258,6 @@ def format_segments_for_srt(segments_list):
 
         step_ms = total_ms / parts
         step_ms = max(MIN_DUR_MS, min(step_ms, MAX_DUR_MS))
-        total_ms = step_ms * parts
 
         cur_start = max(start, prev_end)
 
@@ -292,9 +310,6 @@ def list_media_files(path: Path):
     return files
 
 
-# -----------------------------
-# faster-whisper import
-# -----------------------------
 try:
     from faster_whisper import WhisperModel
 except Exception as e:
@@ -306,7 +321,7 @@ class WhisperProApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("820x560")
+        self.geometry("860x590")
 
         self.msg_q = queue.Queue()
         self.worker_thread = None
@@ -320,19 +335,27 @@ class WhisperProApp(tk.Tk):
         self.after(120, self._poll_messages)
 
         if WhisperModel is None:
-            messagebox.showerror(
+            show_missing_dependency_dialog(
                 "Saknat bibliotek",
                 "faster-whisper är inte installerat.\n\n"
-                "Kör:\npython -m pip install faster-whisper\n\n"
-                f"Fel: {_IMPORT_ERR}"
+                "Lösning:\n"
+                "1. Installera Python 3.11\n"
+                "2. Kör:\n"
+                "   python -m pip install faster-whisper\n\n"
+                f"Fel: {_IMPORT_ERR}",
+                FASTER_WHISPER_URL,
             )
 
         if shutil.which("ffmpeg") is None:
-            messagebox.showwarning(
+            show_missing_dependency_dialog(
                 "FFmpeg saknas",
-                "FFmpeg verkar inte finnas i PATH.\n"
-                "Installera t.ex.:\nwinget install Gyan.FFmpeg\n\n"
-                "Annars kan vissa videoformat misslyckas."
+                "FFmpeg verkar inte finnas i PATH.\n\n"
+                "Vissa video- och ljudformat kan misslyckas utan FFmpeg.\n\n"
+                "Rekommendation:\n"
+                "Installera FFmpeg och starta sedan om programmet.\n\n"
+                "Exempel i terminalen:\n"
+                "winget install Gyan.FFmpeg",
+                FFMPEG_DOWNLOAD_URL,
             )
 
     def _center(self):
@@ -440,6 +463,9 @@ class WhisperProApp(tk.Tk):
         self.stop_btn = ttk.Button(actions, text="Avbryt", command=self._stop, state="disabled")
         self.stop_btn.pack(side="left", padx=(8, 0))
 
+        self.help_btn = ttk.Button(actions, text="Installationshjälp", command=self._show_install_help)
+        self.help_btn.pack(side="left", padx=(8, 0))
+
         self.open_srt_btn = ttk.Button(
             actions,
             text="Öppna senaste SRT",
@@ -468,6 +494,21 @@ class WhisperProApp(tk.Tk):
         self.log = tk.Text(log_frame, height=16, wrap="word")
         self.log.pack(fill="both", expand=True, padx=8, pady=8)
         self._log("Whisper Pro startat.")
+
+    def _show_install_help(self):
+        answer = messagebox.askyesno(
+            "Installationshjälp",
+            "Om programmet inte fungerar:\n\n"
+            "1. Installera Python 3.11\n"
+            "2. Installera faster-whisper:\n"
+            "   python -m pip install faster-whisper\n"
+            "3. Installera FFmpeg:\n"
+            "   winget install Gyan.FFmpeg\n\n"
+            "FFmpeg behövs för vissa videoformat.\n\n"
+            "Vill du öppna Python-nedladdningssidan nu?"
+        )
+        if answer:
+            open_url(PYTHON_DOWNLOAD_URL)
 
     def _sync_lang_code(self, _evt=None):
         label = self.lang_display.get()
@@ -513,6 +554,7 @@ class WhisperProApp(tk.Tk):
     def _set_running(self, running: bool):
         self.run_btn.config(state="disabled" if running else "normal")
         self.stop_btn.config(state="normal" if running else "disabled")
+        self.help_btn.config(state="disabled" if running else "normal")
         self.open_btn.config(state="disabled" if running else ("normal" if self.last_output_dir else "disabled"))
         self.open_srt_btn.config(state="disabled" if running else ("normal" if self.last_srt_path else "disabled"))
 
@@ -550,9 +592,12 @@ class WhisperProApp(tk.Tk):
 
     def _run(self):
         if WhisperModel is None:
-            messagebox.showerror(
+            show_missing_dependency_dialog(
                 "Fel",
-                "faster-whisper saknas. Installera: python -m pip install faster-whisper"
+                "faster-whisper saknas.\n\n"
+                "Installera paketet med:\n"
+                "python -m pip install faster-whisper",
+                FASTER_WHISPER_URL,
             )
             return
 
@@ -648,12 +693,27 @@ class WhisperProApp(tk.Tk):
             self.msg_q.put(("done", out_dir))
 
         except Exception as e:
-            self.msg_q.put(("error", f"{type(e).__name__}: {e}"))
+            msg = str(e).lower()
+
+            if "ffmpeg" in msg:
+                self.msg_q.put((
+                    "error",
+                    "FFmpeg saknas eller kunde inte användas.\n\n"
+                    "Installera FFmpeg och försök igen.\n\n"
+                    "Exempel i terminalen:\n"
+                    "winget install Gyan.FFmpeg"
+                ))
+            elif "no module named" in msg and "faster_whisper" in msg:
+                self.msg_q.put((
+                    "error",
+                    "faster-whisper saknas.\n\n"
+                    "Installera paketet med:\n"
+                    "python -m pip install faster-whisper"
+                ))
+            else:
+                self.msg_q.put(("error", f"{type(e).__name__}: {e}"))
 
 
-# -----------------------------
-# MAIN
-# -----------------------------
 if __name__ == "__main__":
     app = WhisperProApp()
     app.mainloop()
