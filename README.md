@@ -101,3 +101,9 @@ Free to use for personal and educational purposes.
 ## 👤 Author
 
 Created by Jari
+
+🤖 Development note
+
+This project was developed with the help of AI tools (ChatGPT).
+
+The idea, testing, and overall design decisions were made by the author.
