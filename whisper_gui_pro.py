@@ -1,5 +1,5 @@
 # whisper_gui_pro.py
-# KOKO TIEDOSTO. Korvaa vanha tällä.
+
 
 import os
 import sys

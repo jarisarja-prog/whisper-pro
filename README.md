@@ -1,5 +1,5 @@
 # Whisper Pro – SRT Generator
-
+![Whisper Pro](screenshot.png)
 Simple GUI tool for generating SRT subtitles using faster-whisper.
 
 ## 🚀 Features
