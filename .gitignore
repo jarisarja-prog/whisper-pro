@@ -1,5 +1,38 @@
-.venv/
+# Python
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Build files (TÄRKEÄ)
+build/
+dist/
+
+# Executables
+*.exe
+*.msi
+*.pkg
+*.dmg
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
+
+# Temporary
+*.tmp
+*.bak
+
+# Whisper model cache (jos joskus tulee)
+*.bin
+*.pt
